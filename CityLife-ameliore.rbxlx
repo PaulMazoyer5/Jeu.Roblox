@@ -342,6 +342,11 @@ local DayCycle = {}
 DayCycle.DAY_SECONDS = 660   -- de 6 h à 19 h
 DayCycle.NIGHT_SECONDS = 300 -- de 19 h à 6 h
 
+local function smoothstep(value)
+	value = math.clamp(value, 0, 1)
+	return value * value * (3 - 2 * value)
+end
+
 function DayCycle.clockAt(serverTime)
 	local t = (serverTime + 240) % (DayCycle.DAY_SECONDS + DayCycle.NIGHT_SECONDS)
 	if t < DayCycle.DAY_SECONDS then
@@ -353,9 +358,15 @@ end
 -- 0 = plein jour, 1 = nuit ; transitions douces à l'aube et au crépuscule
 function DayCycle.darkness(clock)
 	if clock >= 19 or clock < 5.5 then return 1 end
-	if clock >= 17.5 then return (clock - 17.5) / 1.5 end
-	if clock < 7 then return (7 - clock) / 1.5 end
+	if clock >= 17.5 then return smoothstep((clock - 17.5) / 1.5) end
+	if clock < 7 then return smoothstep((7 - clock) / 1.5) end
 	return 0
+end
+
+function DayCycle.twilight(clock)
+	local dusk = 1 - smoothstep(math.abs(clock - 18.25) / 1.25)
+	local dawn = 1 - smoothstep(math.abs(clock - 6.25) / 1.25)
+	return math.max(dawn, dusk)
 end
 
 return DayCycle
@@ -438,6 +449,9 @@ function Effects.particles(part, kind)
 	e.Size = NumberSequence.new(k.size)
 	e.LightEmission = k.glow
 	e.Transparency = NumberSequence.new(0.2, 1)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-35, 35)
+	e.Drag = kind == "leaves" and 0.4 or 0
 	e.Parent = part
 	if k.night then
 		e.Enabled = false
@@ -1037,6 +1051,7 @@ end
 local function foliage(part)
 	part.CanCollide = false
 	part.CanQuery = false
+	part.CanTouch = false
 	return part
 end
 
@@ -1056,10 +1071,10 @@ local function tree(variant)
 				{ 120, 80, 50 }, M.Wood, CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, tilt)))
 			for j = 1, 2 do
 				foliage(k:ball(random:NextNumber(2.8, 4.4), { dx * length + random:NextNumber(-1, 1), start + dy * length + j * 0.8,
-					dz * length + random:NextNumber(-1, 1) }, colors[(i + j) % 3 + 1], M.Grass, "Leaves"))
+					dz * length + random:NextNumber(-1, 1) }, colors[(i + j) % 3 + 1], M.LeafyGrass, "Leaves"))
 			end
 		end
-		local crown = foliage(k:ball(5, { 0, height + 2.5, 0 }, colors[1], M.Grass, "Leaves"))
+		local crown = foliage(k:ball(5, { 0, height + 2.5, 0 }, colors[1], M.LeafyGrass, "Leaves"))
 		if variant == 3 then Effects.particles(crown, "leaves") end
 	end)
 end
@@ -1126,14 +1141,14 @@ function Nature.scatter(parent, seed, count, sample, keep)
 	end
 end
 
--- eau Terrain (vagues et reflets) dans un bassin bordé de pierre
+-- Eau Terrain avec vagues et reflets, dans un bassin bordé de pierre.
 function Nature.pond(parent, center, radius)
 	local terrain = workspace.Terrain
-	terrain.WaterColor = Color3.fromRGB(35, 150, 190)
-	terrain.WaterReflectance = 0.8
-	terrain.WaterTransparency = 0.7
-	terrain.WaterWaveSize = 0.18
-	terrain.WaterWaveSpeed = 14
+	terrain.WaterColor = Color3.fromRGB(45, 165, 195)
+	terrain.WaterReflectance = 0.9
+	terrain.WaterTransparency = 0.35
+	terrain.WaterWaveSize = 0.24
+	terrain.WaterWaveSpeed = 10
 	terrain:FillCylinder(CFrame.new(center.X, 2, center.Z), 4, radius - 3, M.Water)
 	local k = Kit.new(parent, CFrame.new(center.X, 0, center.Z))
 	local segments = 28
@@ -3700,6 +3715,7 @@ return Leisure
 ]]></ProtectedString></Properties></Item>
 <Item class="ModuleScript" referent="R35"><Properties><string name="Name">MapService</string><ProtectedString name="Source"><![CDATA[-- Construit la ville (compacte : environ 600 x 600 studs)
 local Lighting = game:GetService("Lighting")
+local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Models = require(ReplicatedStorage.Shared.Models)
@@ -4194,17 +4210,19 @@ end
 function MapService.build(workspace)
 	local point
 	city = folder("City", workspace)
+	Lighting.Technology = Enum.Technology.Future
 	Lighting.ClockTime = 16.3
 	Lighting.Brightness = 2.3
 	Lighting.OutdoorAmbient = rgb(175, 148, 128)
 	Lighting.Ambient = rgb(120, 100, 90)
+	MaterialService.Use2022MaterialsXml = true
 	local function effect(className, props)
 		local e = Instance.new(className)
 		for k, v in pairs(props) do e[k] = v end
 		e.Parent = Lighting
 	end
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.25
+	Lighting.ShadowSoftness = 0.35
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 1
 	effect("SunRaysEffect", { Intensity = 0.12, Spread = 0.8 })
@@ -5999,26 +6017,42 @@ local function sky(eye, dt)
 	local clockTime = DayCycle.clockAt(workspace:GetServerTimeNow())
 	Lighting.ClockTime = clockTime
 	local dark = DayCycle.darkness(clockTime)
+	local twilight = DayCycle.twilight(clockTime)
 	lastRefresh = lastRefresh + dt
 	if lastRefresh < 0.5 then return end
 	lastRefresh = 0
 	local era = Eras.at(eye.X)
 	local tint = era.tint or { 255, 241, 224 }
-	-- étalonnage : chaud le jour, bleuté et contrasté la nuit
+	local daylightTint = Color3.fromRGB(tint[1], tint[2], tint[3])
+	local sunsetTint = Color3.fromRGB(255, 190, 135)
+	local nightTint = Color3.fromRGB(170, 195, 255)
+	local skyTint = daylightTint:Lerp(sunsetTint, twilight):Lerp(nightTint, dark)
+	-- Étalonnage chaud aux heures dorées, bleuté la nuit.
 	local grade = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	if grade then
-		grade.TintColor = Color3.fromRGB(mix(tint[1], 195, dark), mix(tint[2], 210, dark), mix(tint[3], 255, dark))
-		grade.Contrast = 0.06 + dark * 0.08
-		grade.Saturation = 0.18 - dark * 0.06
+		grade.TintColor = skyTint
+		grade.Contrast = 0.06 + dark * 0.1
+		grade.Saturation = 0.18 - dark * 0.08 + twilight * 0.03
 	end
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
 	if bloom then
-		bloom.Intensity = 0.35 + dark * 0.55
-		bloom.Threshold = 1.7 - dark * 0.6
+		bloom.Intensity = 0.28 + dark * 0.24
+		bloom.Threshold = 1.65 - dark * 0.25
 	end
 	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
-	if rays then rays.Intensity = 0.12 * (1 - dark) end
+	if rays then rays.Intensity = 0.14 * (1 - dark) + twilight * 0.035 end
 	Lighting.OutdoorAmbient = Color3.fromRGB(mix(175, 80, dark), mix(148, 90, dark), mix(128, 130, dark))
+	Lighting.Ambient = Color3.fromRGB(mix(120, 45, dark), mix(100, 60, dark), mix(90, 105, dark))
+	Lighting.Brightness = 2.3 - dark * 0.55
+	Lighting.ExposureCompensation = 0.05 - dark * 0.3 + twilight * 0.1
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere then
+		atmosphere.Color = skyTint
+		atmosphere.Decay = Color3.fromRGB(mix(255, 105, dark), mix(150, 130, dark), mix(100, 205, dark))
+		atmosphere.Density = 0.2 + dark * 0.06
+		atmosphere.Haze = 1.2 + dark * 1.1
+		atmosphere.Glare = twilight * 0.18
+	end
 	local night = dark > 0.5
 	for _, item in ipairs(CollectionService:GetTagged("NightLight")) do
 		-- sur mobile, on garde les halos mais pas les cônes de lumière
