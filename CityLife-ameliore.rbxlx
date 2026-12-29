@@ -3715,7 +3715,6 @@ return Leisure
 ]]></ProtectedString></Properties></Item>
 <Item class="ModuleScript" referent="R35"><Properties><string name="Name">MapService</string><ProtectedString name="Source"><![CDATA[-- Construit la ville (compacte : environ 600 x 600 studs)
 local Lighting = game:GetService("Lighting")
-local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Models = require(ReplicatedStorage.Shared.Models)
@@ -4218,12 +4217,10 @@ function MapService.build(workspace)
 	spawn.Duration = 0
 	spawn.Parent = city
 
-	Lighting.Technology = Enum.Technology.Future
 	Lighting.ClockTime = 16.3
 	Lighting.Brightness = 2.3
 	Lighting.OutdoorAmbient = rgb(175, 148, 128)
 	Lighting.Ambient = rgb(120, 100, 90)
-	MaterialService.Use2022MaterialsXml = true
 	local function effect(className, props)
 		local e = Instance.new(className)
 		for k, v in pairs(props) do e[k] = v end
