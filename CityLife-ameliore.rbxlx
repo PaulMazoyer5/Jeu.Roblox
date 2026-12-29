@@ -4126,7 +4126,6 @@ local function segments()
 end
 
 local function roads(parent)
-	part(parent, "Ground", Vector3.new(1760, 4, 1760), Vector3.new(0, -2, 0), rgb(115, 180, 80), Enum.Material.Grass)
 	local asphalt = rgb(52, 56, 68)
 	for _, c in ipairs(ROADS) do
 		part(parent, "RoadEW", Vector3.new(EXTENT * 2, 0.2, 32), Vector3.new(0, 0.1, c), asphalt, Enum.Material.Asphalt)
@@ -4210,6 +4209,15 @@ end
 function MapService.build(workspace)
 	local point
 	city = folder("City", workspace)
+	part(city, "Ground", Vector3.new(1760, 4, 1760), Vector3.new(0, -2, 0), rgb(115, 180, 80), Enum.Material.Grass)
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(8, 0.5, 8)
+	spawn.Position = Vector3.new(-212, 0.4, -5)
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Parent = city
+
 	Lighting.Technology = Enum.Technology.Future
 	Lighting.ClockTime = 16.3
 	Lighting.Brightness = 2.3
@@ -4272,13 +4280,6 @@ function MapService.build(workspace)
 		tree(residential, -268, -60 + i * 25)
 	end
 	districtSign(residential, "RESIDENTIAL", -135, 70)
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Anchored = true
-	spawn.Size = Vector3.new(8, 0.5, 8)
-	spawn.Position = Vector3.new(-212, 0.4, -5)
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Parent = residential
 
 	-- SHOPPING
 	local shopping = folder("Shopping", city)
