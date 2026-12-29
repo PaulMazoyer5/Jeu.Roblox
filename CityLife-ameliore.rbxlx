@@ -2331,7 +2331,7 @@ end
 local function gather(player, era, index)
 	local position = Service.points[era.id].nodes[index]
 	local data = Data.get(player)
-	if not data or data.era.current ~= era.id or not near(player, position) then return end
+	if not data or data.era.current ~= era.id or not near(player, position, 24) then return end
 	cooldowns[player] = cooldowns[player] or {}
 	local key = era.id .. index
 	if os.clock() - (cooldowns[player][key] or -1000) < Eras.GATHER_COOLDOWN then
@@ -2566,7 +2566,11 @@ function Service.start(parent)
 				local p = Instance.new("ProximityPrompt")
 				p.ActionText = acts.gather.verb
 				p.ObjectText = acts.gather.name
-				p.MaxActivationDistance = 10
+				p.KeyboardKeyCode = Enum.KeyCode.E
+				p.HoldDuration = 0
+				p.MaxActivationDistance = 18
+				p.ClickablePrompt = true
+				p.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 				p.RequiresLineOfSight = false
 				p.Parent = anchor
 				p.Triggered:Connect(function(player) gather(player, era, i) end)
